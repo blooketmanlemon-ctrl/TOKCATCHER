@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090d0a">
+  <title>TokCatcher</title>
+  <style>
+    :root { color-scheme: dark; --green:#9cff35; --bg:#090d0a; --panel:#121914; --muted:#aab5aa; }
+    * { box-sizing:border-box; }
+    body { margin:0; min-height:100vh; background:radial-gradient(ellipse at top,#172719 0,#090d0a 58%); color:#f4f8f1; font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    main { width:min(100% - 32px,560px); margin:0 auto; padding:42px 0 56px; }
+    .brand { text-align:center; margin-bottom:30px; }
+    .logo { display:inline-grid; place-items:center; width:58px; height:58px; border:1px solid #426b2a; border-radius:19px; color:var(--green); background:#142011; font-size:29px; font-weight:900; box-shadow:0 0 35px #9cff3520; }
+    h1 { margin:13px 0 5px; font-size:clamp(32px,9vw,43px); letter-spacing:-1.8px; }
+    h1 span { color:var(--green); }
+    .tagline { color:var(--muted); margin:0; font-size:14px; }
+    .panel { background:linear-gradient(145deg,#151e17,#101511); border:1px solid #29372a; border-radius:22px; padding:22px; box-shadow:0 18px 60px #0005; margin-bottom:16px; }
+    h2 { font-size:18px; margin:0 0 7px; }
+    .hint { color:var(--muted); font-size:13px; line-height:1.5; margin:0 0 17px; }
+    label { display:block; font-size:13px; color:#dce6d9; margin:0 0 8px; font-weight:650; }
+    input[type=url] { width:100%; min-height:51px; border-radius:13px; border:1px solid #39483a; background:#090e0a; color:white; padding:0 14px; font:inherit; font-size:15px; outline:none; }
+    input[type=url]:focus { border-color:var(--green); box-shadow:0 0 0 3px #9cff3518; }
+    button,.file-button { display:flex; justify-content:center; align-items:center; width:100%; min-height:49px; border:0; border-radius:13px; background:var(--green); color:#10170b; font-weight:800; font-size:15px; margin-top:12px; cursor:pointer; text-decoration:none; }
+    button:disabled { opacity:.65; cursor:wait; }
+    #result { display:none; margin-top:15px; padding:13px 14px; border:1px solid #344b2d; border-radius:12px; background:#0b130b; color:#e7f5df; font-size:14px; line-height:1.5; overflow-wrap:anywhere; }
+    #result.error { border-color:#71423c; background:#1b100f; }
+    .file-wrap { border:1px dashed #52634e; border-radius:14px; padding:16px; text-align:center; }
+    input[type=file] { display:block; width:100%; color:var(--muted); font-size:13px; }
+    #fileName { color:var(--muted); font-size:13px; margin:10px 0 0; overflow-wrap:anywhere; }
+    .smallprint { color:#9eaa9e; font-size:12px; line-height:1.55; text-align:center; margin:20px 8px 0; }
+    .pill { display:inline-block; color:var(--green); border:1px solid #45652f; border-radius:99px; padding:4px 9px; font-size:11px; font-weight:750; letter-spacing:.5px; margin-bottom:10px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="brand">
+      <div class="logo" aria-hidden="true">T</div>
+      <h1>Tok<span>Catcher</span></h1>
+      <p class="tagline">Your simple video link checker.</p>
+    </header>
+
+    <section class="panel">
+      <span class="pill">LINK CHECKER</span>
+      <h2>Check a video link</h2>
+      <p class="hint">Paste a link to see which platform it belongs to and whether TokCatcher recognizes its format.</p>
+      <form id="linkForm">
+        <label for="videoUrl">Video link</label>
+        <input id="videoUrl" type="url" inputmode="url" placeholder="https://..." autocomplete="url" required>
+        <button id="checkButton" type="submit">Check link</button>
+      </form>
+      <div id="result" role="status" aria-live="polite"></div>
+    </section>
+
+    <section class="panel">
+      <span class="pill">YOUR OWN VIDEO</span>
+      <h2>Save a video from your device</h2>
+      <p class="hint">Choose a video file already on your device. TokCatcher can save a copy of the original file.</p>
+      <div class="file-wrap">
+        <input id="videoFile" type="file" accept="video/*">
+        <p id="fileName">No video selected.</p>
+      </div>
+      <a id="saveFile" class="file-button" hidden>Save original video</a>
+    </section>
+
+    <p class="smallprint">TokCatcher currently checks link formats and saves video files you select. It does not download or extract videos from social-media links or convert files to MP4 yet. Only save videos you own or have permission to use.</p>
+  </main>
+
+  <script>
+    const form = document.getElementById("linkForm");
+    const urlInput = document.getElementById("videoUrl");
+    const checkButton = document.getElementById("checkButton");
+    const resultBox = document.getElementById("result");
+
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      const url = urlInput.value.trim();
+      resultBox.style.display = "block";
+      resultBox.classList.remove("error");
+      resultBox.textContent = "Checking link…";
+      checkButton.disabled = true;
+      checkButton.textContent = "Checking…";
+
+      try {
+        const response = await fetch("/api/check", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ url })
+        });
+
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || "Could not check that link.");
+
+        resultBox.textContent = `${data.platform}: ${data.message}`;
+      } catch (error) {
+        resultBox.classList.add("error");
+        resultBox.textContent = error.message || "The checker could not connect. Make sure the site is deployed on Vercel and try again.";
+      } finally {
+        checkButton.disabled = false;
+        checkButton.textContent = "Check link";
+      }
+    });
+
+    const videoFile = document.getElementById("videoFile");
+    const fileName = document.getElementById("fileName");
+    const saveFile = document.getElementById("saveFile");
+    let currentObjectUrl = null;
+
+    videoFile.addEventListener("change", () => {
+      if (currentObjectUrl) URL.revokeObjectURL(currentObjectUrl);
+      const file = videoFile.files && videoFile.files[0];
+      if (!file) {
+        fileName.textContent = "No video selected.";
+        saveFile.hidden = true;
+        return;
+      }
+      if (!file.type.startsWith("video/")) {
+        fileName.textContent = "Please choose a video file.";
+        saveFile.hidden = true;
+        return;
+      }
+      currentObjectUrl = URL.createObjectURL(file);
+      fileName.textContent = `${file.name} (${(file.size / 1024 / 1024).toFixed(1)} MB)`;
+      saveFile.href = currentObjectUrl;
+      saveFile.download = file.name;
+      saveFile.hidden = false;
+    });
+  </script>
+</body>
+</html>
